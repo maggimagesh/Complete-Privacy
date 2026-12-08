@@ -66,13 +66,33 @@ adb logcat -c
 
 run guard com.completeprivacy.e2e.GuardTest
 
+# Android's test runner force-stops the app when a test run ends, and Android sends no "phone restarted"
+# message to a force-stopped app. A person always opens the app to switch the guard on, so do that here too.
+step "Open the app like a person would"
+adb shell am start -W -n com.completeprivacy/.MainActivity
+sleep 3
+adb shell input keyevent KEYCODE_HOME
+adb shell dumpsys package com.completeprivacy | grep -m1 -o "stopped=[a-z]*" || true
+
 step "Restart with the guard on"
 adb reboot
 sleep 10
 wait_for_boot
-sleep 25 # let Android deliver "boot completed" to apps
 screen_awake
-adb shell dumpsys activity services com.completeprivacy | tee "$OUT/services-after-restart.txt" | head -20
+# Checked from here, not from a test: starting a test run force-stops the app, which would stop the guard.
+came_back=no
+for _ in $(seq 1 45); do
+  if adb shell dumpsys activity services com.completeprivacy | grep -q MicWatchService; then came_back=yes; break; fi
+  sleep 2
+done
+adb shell dumpsys activity services com.completeprivacy > "$OUT/services-after-restart.txt"
+adb logcat -d | grep -iE "MicGuard|completeprivacy|ForegroundService" | tail -40 | tee "$OUT/restart-log.txt"
+if [ "$came_back" = yes ]; then
+  echo "PASSED: the guard came back by itself after the restart"
+else
+  echo "::error title=Emulator tests::the guard did not come back after the restart (see $OUT/restart-log.txt)"
+  FAILED+=("restart-boot")
+fi
 run restart com.completeprivacy.e2e.RestartTest
 
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true

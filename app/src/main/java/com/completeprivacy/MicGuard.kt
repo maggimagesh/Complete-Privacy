@@ -20,6 +20,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
+import android.util.Log
 import android.service.quicksettings.TileService
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
@@ -298,7 +299,10 @@ class MicWatchService : Service() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        if (MicGuard.isOn(ctx)) runCatching { MicGuard.turnOn(ctx) }
+        if (!MicGuard.isOn(ctx)) return
+        runCatching { MicGuard.turnOn(ctx) }
+            .onSuccess { Log.i("MicGuard", "Guard started after ${intent.action}") }
+            .onFailure { Log.w("MicGuard", "Could not start the guard after ${intent.action}", it) }
     }
 }
 
