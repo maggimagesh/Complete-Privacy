@@ -141,11 +141,15 @@ fun appSettings(pkg: String) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTIN
 /** Android's privacy page, with the "Microphone access" switch that cuts the mic for every app. */
 fun openMicSwitch(ctx: Context) = open(ctx, Intent(Settings.ACTION_PRIVACY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
 
-/** Android's privacy dashboard: which app used the mic, and when. */
+/**
+ * Android's privacy dashboard: which app used the mic, and when. The dashboard's own action isn't public, so
+ * this tries it and falls back to the privacy page, where the dashboard is the first entry.
+ */
 fun openMicHistory(ctx: Context) = open(
     ctx,
-    Intent(Intent.ACTION_REVIEW_PERMISSION_USAGE).putExtra(Intent.EXTRA_PERMISSION_GROUP_NAME, Manifest.permission_group.MICROPHONE),
-    Intent(Intent.ACTION_REVIEW_PERMISSION_USAGE),
+    Intent("android.intent.action.REVIEW_PERMISSION_HISTORY")
+        .putExtra("android.intent.extra.PERMISSION_GROUP_NAME", Manifest.permission_group.MICROPHONE),
+    Intent("android.intent.action.REVIEW_PERMISSION_USAGE"),
     Intent(Settings.ACTION_PRIVACY_SETTINGS),
 )
 
