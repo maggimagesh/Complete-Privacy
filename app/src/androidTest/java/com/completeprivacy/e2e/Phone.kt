@@ -45,10 +45,22 @@ object Phone {
         shell("wm dismiss-keyguard")
     }
 
+    /**
+     * Opens Complete Privacy. A freshly booted emulator can still be showing a system dialog (for example
+     * "app isn't responding") over everything, so if the app doesn't show, close system dialogs and try again.
+     */
     fun openApp() {
-        awake()
-        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        need(By.text("Complete Privacy"), 20_000)
+        repeat(3) { attempt ->
+            awake()
+            if (attempt > 0) {
+                log("App not on screen, closing system dialogs and trying again")
+                shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
+                device.pressBack()
+            }
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            if (device.wait(Until.hasObject(By.text("Complete Privacy")), 20_000)) return
+        }
+        need(By.text("Complete Privacy"), 1_000)
     }
 
     fun need(sel: androidx.test.uiautomator.BySelector, ms: Long = 10_000): UiObject2 =

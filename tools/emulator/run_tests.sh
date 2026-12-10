@@ -33,6 +33,19 @@ screen_awake() {
   adb shell wm dismiss-keyguard
 }
 
+# A freshly booted emulator keeps starting apps for a while and can show "isn't responding" dialogs.
+# Wait until the home screen has focus, then close any system dialog left over.
+settle() {
+  for _ in $(seq 1 30); do
+    adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | grep -qiE "launcher|home" && break
+    adb shell input keyevent KEYCODE_HOME
+    sleep 2
+  done
+  sleep 5
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
+  adb shell dumpsys window | grep -m1 mCurrentFocus || true
+}
+
 run() { # name, test class (or class#method)
   local name=$1 cls=$2
   step "Tests: $name"
@@ -53,6 +66,7 @@ echo "Android API $API"
 adb shell settings put system screen_off_timeout 1800000
 adb shell settings put global hide_error_dialogs 1
 screen_awake
+settle
 
 step "Install"
 adb install -r "$APP"
@@ -79,6 +93,7 @@ adb reboot
 sleep 10
 wait_for_boot
 screen_awake
+settle
 # Checked from here, not from a test: starting a test run force-stops the app, which would stop the guard.
 came_back=no
 for _ in $(seq 1 45); do
